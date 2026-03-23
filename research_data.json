@@ -1,0 +1,261 @@
+{
+  "1. Architettura DDD Innovativa": {
+    "fonti": [
+      "Martin Fowler - Bounded Context",
+      "DDD Strategic Design"
+    ],
+    "idee_innovative": [
+      {
+        "titolo": "HR Domain Contexts Multi-Layer",
+        "descrizione": "Progettare bounded contexts non solo per funzionalit\u00e0 ma per lifecycle e sensitivity dei dati",
+        "pattern": "EmployeeLifecycleContext, PayrollContext, ComplianceContext, AnalyticsContext",
+        "trade_offs": "Aumenta complessit\u00e0 ma migliora separazione delle responsabilit\u00e0 e compliance GDPR",
+        "implementabile": true
+      },
+      {
+        "titolo": "Domain Events per GDPR Right-to-be-Forgotten",
+        "descrizione": "Eventi di dominio che tracciano ogni mutazione per compliance e audit trail",
+        "pattern": "EmployeeCreated, SalaryUpdated, PersonalDataAccessed, DataAnonymized",
+        "trade_offs": "Richiede event store robusto, ma garantisce compliance legale",
+        "implementabile": true
+      },
+      {
+        "titolo": "Aggregates con Invariants Multi-Tenant",
+        "descrizione": "Aggregati HR che gestiscono invariants cross-tenant per payroll processing",
+        "pattern": "PayrollAggregate, BenefitsAggregate, TimeOffAggregate",
+        "trade_offs": "Complessit\u00e0 nel mantenere consistenza, ma essenziale per payroll multi-azienda",
+        "implementabile": true
+      },
+      {
+        "titolo": "Process Manager per Onboarding Flows",
+        "descrizione": "Orchestrazione di workflow complessi di onboarding attraverso microservices",
+        "pattern": "OnboardingProcessManager che coordina HR, Payroll, IT Provisioning",
+        "trade_offs": "Introduce punto centrale di coordinamento, ma semplifica business logic distribuita",
+        "implementabile": true
+      },
+      {
+        "titolo": "SAGA per Cross-Context Payroll",
+        "descrizione": "Pattern SAGA per coordinare payroll tra HR, Finance, Benefits",
+        "pattern": "PayrollSaga con compensazioni: CalculatePayroll, DeductTaxes, TransferToBank, ReverseOnFailure",
+        "trade_offs": "Complesso da implementare, ma garantisce consistenza distribuita",
+        "implementabile": true
+      }
+    ]
+  },
+  "2. Event Sourcing Patterns Avanzati": {
+    "fonti": [
+      "Kurrent/EventStore Blog 2025-2026",
+      "CQRS Patterns"
+    ],
+    "idee_innovative": [
+      {
+        "titolo": "Snapshot Hybrid per 250K Employees",
+        "descrizione": "Snapshots incrementali basati su event count e time-based per dataset massivo",
+        "pattern": "Snapshot ogni 100 eventi OR ogni 24h, whichever comes first, per aggregate attivi",
+        "trade_offs": "Aumenta storage ma migliora performance di rebuild significativamente",
+        "implementabile": true
+      },
+      {
+        "titolo": "Event Versioning con Backward Compatibility",
+        "descrizione": "Schema evolution strategy con upcasters per eventi legacy",
+        "pattern": "v1 SalaryEvent {gross, net} \u2192 v2 SalaryEvent {gross, taxes, net, currency}",
+        "trade_offs": "Richiede gestione attenta di versioning, ma permette evoluzione senza downtime",
+        "implementabile": true
+      },
+      {
+        "titolo": "Compensation Events per Payroll Rollback",
+        "descrizione": "Eventi di compensazione automatica per failure scenarios",
+        "pattern": "PayrollCalculated \u2192 PayrollFailed \u2192 PayrollCompensated \u2192 PayrollRecalculated",
+        "trade_offs": "Complessit\u00e0 nella definizione di regole di compensazione",
+        "implementabile": true
+      },
+      {
+        "titolo": "CQRS Read Models per Analytics",
+        "descrizione": "Proiezioni ottimizzate per query analytics su 250K record",
+        "pattern": "SalaryTrendReadModel, DepartmentBudgetReadModel, ComplianceReportReadModel",
+        "trade_offs": "Eventual consistency, ma query analytics ultraveloci",
+        "implementabile": true
+      },
+      {
+        "titolo": "Event Replay for Data Migration",
+        "descrizione": "Utilizzo di event replay per migrare dati legacy senza downtime",
+        "pattern": "Legacy data import \u2192 Event stream \u2192 New aggregates via replay",
+        "trade_offs": "Complesso da gestire, ma permette migrazione zero-downtime",
+        "implementabile": true
+      }
+    ]
+  },
+  "3. Async & Concurrent con Java 21": {
+    "fonti": [
+      "JEP 444 Virtual Threads",
+      "Spring Async Guide"
+    ],
+    "idee_innovative": [
+      {
+        "titolo": "Virtual Threads per Payroll Batch Processing",
+        "descrizione": "Usare virtual threads per processare parallelmente 250K payroll records",
+        "pattern": "VirtualThreadPerTaskExecutor per batch jobs, un virtual thread per employee",
+        "trade_offs": "Virtual threads non fanno CPU-bound pi\u00f9 veloci, ma eccellenti per I/O-bound",
+        "implementabile": true
+      },
+      {
+        "titolo": "Structured Concurrency per HR Operations",
+        "descrizione": "Usare Structured Concurrency per operazioni HR composite",
+        "pattern": "StructuredTaskScope per coordinare + calcolo benefits in parallelo",
+        "trade_offs": "Richiede Java 21+, ma semplifica gestione errori e cancellation",
+        "implementabile": true
+      },
+      {
+        "titolo": "Reactive Streams per Real-Time Analytics",
+        "descrizione": "Project Reactor per stream analytics su salary data",
+        "pattern": "Flux<EmployeeEvent> con backpressure per elaborazione in tempo reale",
+        "trade_offs": "Curva di apprendimento ripida, ma scalabilit\u00e0 superiore",
+        "implementabile": true
+      },
+      {
+        "titolo": "Rate Limiting con Resilience4j",
+        "descrizione": "Implementare rate limiting per API HR e payroll services",
+        "pattern": "@RateLimiter(name = 'payrollService') su endpoints sensibili",
+        "trade_offs": "Potrebbe rifiutare richieste legittime, ma protegge da overload",
+        "implementabile": true
+      },
+      {
+        "titolo": "Parallel Stream Processing per Dataset",
+        "descrizione": "Usare parallel streams per elaborare dataset massivo",
+        "pattern": "employeeList.parallelStream().filter().map().collect()",
+        "trade_offs": "Non sempre pi\u00f9 veloce per dataset piccoli, ma eccellente per 250K+ records",
+        "implementabile": true
+      }
+    ]
+  },
+  "4. LocalStack Best Practices": {
+    "fonti": [
+      "LocalStack Documentation",
+      "Testcontainers"
+    ],
+    "idee_innovative": [
+      {
+        "titolo": "LocalStack Chaos Engineering Integration",
+        "descrizione": "Usare Chaos API di LocalStack per testare failure scenarios",
+        "pattern": "AWS Fault Injection Service via LocalStack per simulare Lambda failures",
+        "trade_offs": "Feature enterprise in LocalStack, ma estremamente potente per testing",
+        "implementabile": true
+      },
+      {
+        "titolo": "Cloud Pods per State Persistence",
+        "descrizione": "Salvare stato LocalStack in cloud pods per test riutilizzabili",
+        "pattern": "localstack pod save --name hr-analytics-pod per persistere risorse AWS",
+        "trade_offs": "Richiede spazio disco, ma drammaticamente riduce setup time per test",
+        "implementabile": true
+      },
+      {
+        "titolo": "Testcontainers + LocalStack Integration",
+        "descrizione": "Integrare LocalStack in Testcontainers per testing isolato",
+        "pattern": "@Container class LocalStackContainer extends GenericContainer",
+        "trade_offs": "Aggiunge complessit\u00e0 Docker, ma garantisce test completamente isolati",
+        "implementabile": true
+      },
+      {
+        "titolo": "LocalStack Extensions per Custom Logic",
+        "descrizione": "Sviluppare estensioni LocalStack per business logic specifica",
+        "pattern": "Custom extension per payroll validation rules in Lambda",
+        "trade_offs": "Richiede sviluppo custom, ma permette testare logica complessa",
+        "implementabile": false
+      },
+      {
+        "titolo": "Explainable IAM per Security Testing",
+        "descrizione": "Usare Explainable IAM per analizzare permessi HR data",
+        "pattern": "IAM Policy Enforcement test con LocalStack",
+        "trade_offs": "Feature enterprise, ma critica per compliance HR",
+        "implementabile": true
+      }
+    ]
+  },
+  "5. Terraform Patterns per LocalStack": {
+    "fonti": [
+      "Terraform Registry",
+      "Infrastructure as Code"
+    ],
+    "idee_innovative": [
+      {
+        "titolo": "Modular HR Infrastructure Organization",
+        "descrizione": "Moduli Terraform per ogni bounded context DDD",
+        "pattern": "modules/hr-payroll/, modules/hr-analytics/, modules/hr-compliance/",
+        "trade_offs": "Aumenta numero di file, ma migliora riutilizzabilit\u00e0 e manutenibilit\u00e0",
+        "implementabile": true
+      },
+      {
+        "titolo": "Terraform State per LocalStack Environments",
+        "descrizione": "Stati Terraform separati per dev, test, staging",
+        "pattern": "terraform.tfstate per ogni environment con LocalStack provider",
+        "trade_offs": "Gestione stati complessa, ma isola completamente gli ambienti",
+        "implementabile": true
+      },
+      {
+        "titolo": "CI/CD Pipeline con Terraform",
+        "descrizione": "Integrare Terraform in CI/CD per infrastruttura come codice",
+        "pattern": "GitHub Actions con terraform apply auto su LocalStack",
+        "trade_offs": "Potenziali conflitti di stato, ma automazione completa",
+        "implementabile": true
+      },
+      {
+        "titolo": "Terraform Workspaces per Multi-Tenant",
+        "descrizione": "Usare workspaces per simulare multi-tenancy HR",
+        "pattern": "terraform workspace new tenant1, tenant2, tenant3",
+        "trade_offs": "Risorse condivise complesse, ma perfetto per multi-tenant testing",
+        "implementabile": true
+      },
+      {
+        "titolo": "Terraform Modules Reuse",
+        "descrizione": "Libreria di moduli riutilizzabili per pattern comuni AWS",
+        "pattern": "module lambda-function, module sqs-queue, module s3-bucket",
+        "trade_offs": "Tempo iniziale per creare libreria, ma DRAMMATICAMENTE riduce duplicazione",
+        "implementabile": true
+      }
+    ]
+  },
+  "6. Testing Strategy Innovativa": {
+    "fonti": [
+      "Pact Contract Testing",
+      "Chaos Mesh",
+      "Testcontainers"
+    ],
+    "idee_innovative": [
+      {
+        "titolo": "Contract Testing con Pact",
+        "descrizione": "Test contrattuali tra microservices HR (payroll, benefits, compliance)",
+        "pattern": "Pact JVM per consumer-driven contracts tra servizi",
+        "trade_offs": "Richiede setup iniziale, ma elimina integration test flaky",
+        "implementabile": true
+      },
+      {
+        "titolo": "Chaos Engineering con LocalStack",
+        "descrizione": "Inject failures in LocalStack per testare resilienza",
+        "pattern": "Chaos API per network latency, Lambda failures, S3 unavailability",
+        "trade_offs": "Richiede design fault-tolerant, ma garantisce produzione-ready",
+        "implementabile": true
+      },
+      {
+        "titolo": "Property-Based Testing con JUnit-Quickcheck",
+        "descrizione": "Test basati su propriet\u00e0 per HR domain logic",
+        "pattern": "Property: payroll calculation is always non-negative for all valid inputs",
+        "trade_offs": "Curva di apprendimento, ma trova edge cases che unit tests mancano",
+        "implementabile": true
+      },
+      {
+        "titolo": "Integration Tests con Testcontainers",
+        "descrizione": "Test di integrazione con container reali (MongoDB, PostgreSQL, Redis)",
+        "pattern": "@Testcontainers per test di persistenza e messaggistica",
+        "trade_offs": "Lenti rispetto a mocks, ma testano behaviour reale",
+        "implementabile": true
+      },
+      {
+        "titolo": "Mutation Testing con PIT",
+        "descrizione": "Mutation testing per valutare qualit\u00e0 dei test HR",
+        "pattern": "PITest per mutare codice e verificare che i test falliscano",
+        "trade_offs": "Tempo di esecuzione lungo, ma rivela test weakness",
+        "implementabile": true
+      }
+    ]
+  }
+}

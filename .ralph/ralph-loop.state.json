@@ -1,0 +1,13 @@
+{
+  "active": true,
+  "iteration": 1,
+  "minIterations": 1,
+  "maxIterations": 5,
+  "completionPromise": "COMPLETE",
+  "tasksMode": false,
+  "taskPromise": "READY_FOR_NEXT_TASK",
+  "prompt": "Complete the infrastructure layer for employee-processing module in /home/gabriele/Development/LocalStack-Playground\n\nCurrent state:\n- Domain layer: COMPLETE (aggregates, events, commands, ports)\n- Application layer: COMPLETE (CQRS buses, handlers)\n- Infrastructure layer: PARTIAL (some files exist but not complete)\n\nWhat needs to be implemented in infrastructure layer:\n\n1. Event Store (MongoDB):\n   - MongoEventStore.java - Append/load events, optimistic concurrency\n   - MongoEmployeeRepository.java - Implements EmployeeRepository port\n\n2. Read Model (PostgreSQL):  \n   - PostgreSQLEmployeeReadRepository.java - For query side\n\n3. SQS Event Publisher:\n   - SQSEventPublisher.java - Implements EventPublisher port\n\n4. REST API (JAX-RS):\n   - EmployeeResource.java - REST endpoints\n   - DTOs for request/response\n\n5. Configuration:\n   - application.properties with MongoDB, PostgreSQL, SQS config\n\n6. Main Application class\n\nRequirements:\n- Use Jakarta EE (CDI, JAX-RS, JSON-B) - NO Spring\n- Use existing domain/application layer code\n- Proper CDI annotations (@ApplicationScoped, @Inject)\n- JAX-RS annotations for REST\n\nWhen complete, commit all files with message: 'feat(employee-processing): implement infrastructure layer adapters'\n\nCOMPLETION PROMISE: INFRASTRUCTURE_LAYER_COMPLETE",
+  "startedAt": "2026-03-23T22:02:10.228Z",
+  "model": "",
+  "agent": "opencode"
+}

@@ -1,11 +1,14 @@
-package com.hr.analytics.employee.infrastructure.config;
+package com.hr.analytics.employee.infrastructure.persistence.mongodb;
 
+import com.hr.analytics.employee.infrastructure.config.InfrastructureProperties;
 import com.mongodb.client.MongoClient;
+import com.mongodb.client.MongoClients;
+import com.mongodb.MongoClientSettings;
+import com.mongodb.ConnectionString;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Singleton;
-import com.mongodb.MongoClientSettings;
-import com.mongodb.ConnectionString;
 
 @ApplicationScoped
 public class MongoClientProducer {
@@ -23,6 +26,6 @@ public class MongoClientProducer {
         MongoClientSettings settings = MongoClientSettings.builder()
             .applyConnectionString(connectionString)
             .build();
-        return com.mongodb.client.MongoClients.create(settings);
+        return MongoClients.create(settings);
     }
 }
