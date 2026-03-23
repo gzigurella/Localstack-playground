@@ -1,0 +1,40 @@
+plugins {
+    `java-library`
+}
+
+dependencies {
+    api(platform("jakarta.platform:jakarta.jakartaee-api:${property("jakartaEeVersion")}"))
+    
+    api("jakarta.enterprise:jakarta.enterprise.cdi-api:${property("cdiVersion")}")
+    api("jakarta.ws.rs:jakarta.ws.rs-api:${property("jaxrsVersion")}")
+    api("jakarta.json.bind:jakarta.json.bind-api:3.0.1")
+    
+    implementation("org.glassfish.jersey.core:jersey-server:${property("jerseyVersion")}")
+    implementation("org.glassfish.jersey.inject:jersey-hk2:${property("jerseyVersion")}")
+    implementation("org.glassfish.jersey.containers:jersey-container-servlet:${property("jerseyVersion")}")
+    
+    implementation("org.mongodb:mongodb-driver-sync:${property("mongoDriverVersion")}")
+    implementation("org.postgresql:postgresql:${property("postgresVersion")}")
+    
+    implementation(platform("software.amazon.awssdk:bom:${property("awsSdkVersion")}"))
+    implementation("software.amazon.awssdk:s3")
+    implementation("software.amazon.awssdk:lambda")
+    
+    testImplementation("org.junit.jupiter:junit-jupiter:${property("junitVersion")}")
+    testImplementation("org.testcontainers:testcontainers:${property("testcontainersVersion")}")
+    testImplementation("org.testcontainers:junit-jupiter:${property("testcontainersVersion")}")
+    testImplementation("org.mockito:mockito-core:${property("mockitoVersion")}")
+}
+
+tasks.withType<JavaCompile> {
+    options.compilerArgs.addAll(listOf(
+        "--enable-preview",
+        "-Xlint:preview",
+        "-parameters"
+    ))
+}
+
+tasks.withType<Test> {
+    useJUnitPlatform()
+    jvmArgs("--enable-preview")
+}
