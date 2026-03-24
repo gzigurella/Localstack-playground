@@ -153,7 +153,8 @@ public class SqsEventConsumer {
                 .queueUrl(properties.getSqsQueueUrl())
                 .maxNumberOfMessages(properties.getSqsMaxMessages())
                 .waitTimeSeconds(properties.getSqsWaitTimeSeconds())
-                .attributeNamesWithMessageAttributes("All")
+                .attributeNames(QueueAttributeName.ALL)
+                .messageAttributeNames("All")
                 .build();
 
         try {

@@ -143,8 +143,8 @@ public class TimelineResource {
 
             LOGGER.info("Triggering replay for employee: " + request.getEmployeeId());
             
-            EmployeeState state = replayService.replayCurrentState(request.getEmployeeId());
-            CareerTimeline timeline = replayService.loadTimeline(request.getEmployeeId());
+            EmployeeState state = replayService.getCurrentState(request.getEmployeeId());
+            CareerTimeline timeline = replayService.getTimeline(request.getEmployeeId());
             
             ReplayResponse response = new ReplayResponse();
             response.setEmployeeId(request.getEmployeeId());
@@ -186,7 +186,7 @@ public class TimelineResource {
 
             LOGGER.info("Creating snapshot for employee: " + request.getEmployeeId());
             
-            CareerTimeline timeline = replayService.loadTimeline(request.getEmployeeId());
+            CareerTimeline timeline = replayService.getTimeline(request.getEmployeeId());
             TimelineSnapshot.SnapshotReason reason = request.getReason() != null ?
                 TimelineSnapshot.SnapshotReason.valueOf(request.getReason()) :
                 TimelineSnapshot.SnapshotReason.MANUAL;

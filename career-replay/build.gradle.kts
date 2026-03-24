@@ -16,6 +16,11 @@ dependencies {
     implementation("org.mongodb:mongodb-driver-sync:${property("mongoDriverVersion")}")
     implementation("org.postgresql:postgresql:${property("postgresVersion")}")
     
+    implementation("com.fasterxml.jackson.core:jackson-databind:2.17.0")
+    implementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.17.0")
+    implementation("com.zaxxer:HikariCP:5.1.0")
+    implementation("org.slf4j:slf4j-api:2.0.12")
+    
     implementation(platform("software.amazon.awssdk:bom:${property("awsSdkVersion")}"))
     implementation("software.amazon.awssdk:s3")
     implementation("software.amazon.awssdk:lambda")
@@ -24,6 +29,7 @@ dependencies {
     testImplementation("org.testcontainers:testcontainers:${property("testcontainersVersion")}")
     testImplementation("org.testcontainers:junit-jupiter:${property("testcontainersVersion")}")
     testImplementation("org.mockito:mockito-core:${property("mockitoVersion")}")
+    testImplementation("org.assertj:assertj-core:3.25.3")
 }
 
 tasks.withType<JavaCompile> {

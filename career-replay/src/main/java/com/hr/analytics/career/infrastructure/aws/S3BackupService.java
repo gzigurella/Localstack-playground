@@ -11,10 +11,12 @@ import jakarta.inject.Inject;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.core.ResponseBytes;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.CreateBucketRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
+import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 import software.amazon.awssdk.services.s3.model.HeadBucketRequest;
 import software.amazon.awssdk.services.s3.model.NoSuchBucketException;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
@@ -177,10 +179,8 @@ public class S3BackupService {
                 .key(key)
                 .build();
 
-            ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-            s3Client.getObject(getRequest, outputStream);
-            
-            String json = outputStream.toString();
+            ResponseBytes<GetObjectResponse> responseBytes = s3Client.getObjectAsBytes(getRequest);
+            String json = responseBytes.asUtf8String();
             TimelineSnapshot snapshot = objectMapper.readValue(json, TimelineSnapshot.class);
             
             LOGGER.info("Restored snapshot from S3: " + key);
@@ -207,10 +207,8 @@ public class S3BackupService {
                 .key(latestKey)
                 .build();
 
-            ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-            s3Client.getObject(getRequest, outputStream);
-            
-            String json = outputStream.toString();
+            ResponseBytes<GetObjectResponse> responseBytes = s3Client.getObjectAsBytes(getRequest);
+            String json = responseBytes.asUtf8String();
             TimelineSnapshot snapshot = objectMapper.readValue(json, TimelineSnapshot.class);
             
             LOGGER.fine("Retrieved latest snapshot from S3 for employee: " + employeeId);

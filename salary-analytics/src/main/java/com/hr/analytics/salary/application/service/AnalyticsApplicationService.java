@@ -1,12 +1,14 @@
-package com.hr.analytics.salary.domain.service;
+package com.hr.analytics.salary.application.service;
 
-;
 import com.hr.analytics.salary.domain.model.SalaryStatistics;
 import com.hr.analytics.salary.domain.model.SalaryTrend;
 import com.hr.analytics.salary.domain.model.SalaryTrend.TrendDirection;
 import com.hr.analytics.salary.domain.model.SalaryTrend.TrendPoint;
-
+import com.hr.analytics.salary.domain.service.StatisticsCalculator;
+import com.hr.analytics.salary.domain.service.TrendAnalyzer;
+import com.hr.analytics.salary.application.projection.SalaryProjection;
 import com.hr.analytics.salary.infrastructure.persistence.StatisticsRepository;
+import com.hr.analytics.salary.infrastructure.cache.RedisStatisticsCache;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.slf4j.Logger;
