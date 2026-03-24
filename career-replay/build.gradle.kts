@@ -30,6 +30,7 @@ dependencies {
     testImplementation("org.testcontainers:junit-jupiter:${property("testcontainersVersion")}")
     testImplementation("org.mockito:mockito-core:${property("mockitoVersion")}")
     testImplementation("org.assertj:assertj-core:3.25.3")
+    testImplementation("org.junit.platform:junit-platform-launcher:1.10.2")
 }
 
 tasks.withType<JavaCompile> {
