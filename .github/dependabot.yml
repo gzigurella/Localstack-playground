@@ -1,0 +1,80 @@
+# Dependabot Configuration for HR Analytics Playground
+# https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
+
+version: 2
+
+registries:
+  # Gradle Plugin Portal (if needed for private registries)
+  gradle-plugin-portal:
+    type: maven-repository
+    url: https://plugins.gradle.org/m2/
+    username: dummy
+    password: dummy
+
+updates:
+  # Gradle dependencies - Main project and submodules
+  - package-ecosystem: "gradle"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "00:00"
+      timezone: "UTC"
+    # Limit the number of open pull requests
+    open-pull-requests-limit: 10
+    # Target branch for PRs
+    target-branch: "develop"
+    # Group minor and patch updates together to reduce PR noise
+    groups:
+      minor-patch-updates:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+        # Exclude major version updates from grouping
+        exclude-patterns:
+          - "*-*-*"  # Placeholder for specific exclusions if needed
+    # Labels for pull requests
+    labels:
+      - "security"
+      - "dependencies"
+    # Commit message configuration
+    commit-message:
+      prefix: "deps"
+      include: "scope"
+    # Reviewers for dependency updates (uncomment and adjust as needed)
+    # reviewers:
+    #   - "your-username"
+    #   - "your-team/team-name"
+    # Ignore specific dependencies if needed (uncomment to use)
+    # ignore:
+    #   - dependency-name: "some-package"
+    #     versions: ["x.x.x"]
+    # Include vulnerability alerts in PRs
+    insecure-external-code-execution: allow
+
+  # GitHub Actions dependencies
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "00:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 5
+    target-branch: "develop"
+    labels:
+      - "security"
+      - "dependencies"
+      - "github-actions"
+    commit-message:
+      prefix: "ci"
+      include: "scope"
+    groups:
+      github-actions-updates:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"

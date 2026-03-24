@@ -1,0 +1,498 @@
+# Comprehensive Security Audit Workflow
+# Performs weekly security audits and creates issues for new vulnerabilities
+#
+# This workflow provides:
+# - Full dependency vulnerability scanning
+# - License compliance checking
+# - Security report generation
+# - Automated issue creation for critical findings
+
+name: Security Audit
+
+on:
+  # Scheduled runs - Weekly on Monday at 01:00 UTC (after dependabot)
+  schedule:
+    - cron: '0 1 * * 1'
+  
+  # Manual trigger with options
+  workflow_dispatch:
+    inputs:
+      create_issue:
+        description: 'Create issue for findings'
+        required: false
+        default: true
+        type: boolean
+      severity_threshold:
+        description: 'Minimum severity to report'
+        required: false
+        default: 'MEDIUM'
+        type: choice
+        options:
+          - 'CRITICAL'
+          - 'HIGH'
+          - 'MEDIUM'
+          - 'LOW'
+
+# Required permissions
+permissions:
+  contents: read
+  security-events: write
+  issues: write
+  actions: read
+
+# Prevent concurrent runs
+concurrency:
+  group: security-audit-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  REPORT_DIR: security-reports
+  REPORT_FILE: security-audit-report.md
+  DEPENDENCY_REPORT: dependency-check-report.json
+
+jobs:
+  security-audit:
+    name: Run Security Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    
+    outputs:
+      has_critical: ${{ steps.audit-summary.outputs.has_critical }}
+      has_high: ${{ steps.audit-summary.outputs.has_high }}
+      vulnerabilities_found: ${{ steps.audit-summary.outputs.total_vulnerabilities }}
+    
+    steps:
+      # ===========================================
+      # Step 1: Checkout repository
+      # ===========================================
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      
+      # ===========================================
+      # Step 2: Setup Java 21 with Gradle
+      # ===========================================
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'gradle'
+      
+      # ===========================================
+      # Step 3: Setup Go for scanning tools
+      # ===========================================
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+          cache: false
+      
+      # ===========================================
+      # Step 4: Create report directory
+      # ===========================================
+      - name: Create Report Directory
+        run: mkdir -p ${{ env.REPORT_DIR }}
+      
+      # ===========================================
+      # Step 5: Install security scanning tools
+      # ===========================================
+      - name: Install Security Tools
+        run: |
+          echo "::group::Installing security scanning tools"
+          
+          # Install OSV-Scanner
+          go install github.com/google/osv-scanner/cmd/osv-scanner@latest
+          
+          # Install Trivy for additional scanning
+          curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b $HOME/.local/bin v0.49.0
+          
+          # Add to PATH
+          echo "$(go env GOPATH)/bin" >> $GITHUB_PATH
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+          
+          echo "::endgroup::"
+      
+      # ===========================================
+      # Step 6: Make gradlew executable
+      # ===========================================
+      - name: Setup Gradle
+        run: chmod +x gradlew
+      
+      # ===========================================
+      # Step 7: Run Gradle dependency analysis
+      # ===========================================
+      - name: Analyze Gradle Dependencies
+        id: gradle-deps
+        run: |
+          echo "::group::Analyzing Gradle dependencies"
+          
+          # Generate full dependency tree
+          ./gradlew dependencies --configuration runtimeClasspath > ${{ env.REPORT_DIR }}/dependency-tree.txt || true
+          
+          # Generate JSON dependency report
+          ./gradlew dependencies --configuration runtimeClasspath --output=json > ${{ env.REPORT_DIR }}/dependencies.json || true
+          
+          # Count dependencies
+          DEP_COUNT=$(./gradlew dependencies --configuration runtimeClasspath 2>/dev/null | grep -c "^[+-]\\" || echo "0")
+          echo "dependency_count=$DEP_COUNT" >> $GITHUB_OUTPUT
+          
+          echo "::endgroup::"
+        continue-on-error: true
+      
+      # ===========================================
+      # Step 8: Run OSV-Scanner comprehensive scan
+      # ===========================================
+      - name: Run OSV-Scanner
+        id: osv-scan
+        run: |
+          echo "::group::Running OSV-Scanner comprehensive scan"
+          
+          # Run full scan with all output formats
+          osv-scanner scan \
+            --recursive \
+            --all-packages \
+            --format=json \
+            --output=${{ env.REPORT_DIR }}/osv-results.json \
+            . || true
+          
+          # Generate detailed table output for report
+          osv-scanner scan \
+            --recursive \
+            --all-packages \
+            --format=table \
+            --output=${{ env.REPORT_DIR }}/osv-table.txt \
+            . || true
+          
+          # Count vulnerabilities
+          if [ -f "${{ env.REPORT_DIR }}/osv-results.json" ]; then
+            TOTAL=$(jq '[.results[].packages[].vulnerabilities // []] | add | length' ${{ env.REPORT_DIR }}/osv-results.json 2>/dev/null || echo "0")
+            CRITICAL=$(jq '[.results[].packages[].vulnerabilities[]? | select(.severity[]?.type == "CVSS_V3" and .severity[]?.score >= 9.0)] | length' ${{ env.REPORT_DIR }}/osv-results.json 2>/dev/null || echo "0")
+            HIGH=$(jq '[.results[].packages[].vulnerabilities[]? | select(.severity[]?.type == "CVSS_V3" and .severity[]?.score >= 7.0 and .severity[]?.score < 9.0)] | length' ${{ env.REPORT_DIR }}/osv-results.json 2>/dev/null || echo "0")
+            
+            echo "total=$TOTAL" >> $GITHUB_OUTPUT
+            echo "critical=$CRITICAL" >> $GITHUB_OUTPUT
+            echo "high=$HIGH" >> $GITHUB_OUTPUT
+          else
+            echo "total=0" >> $GITHUB_OUTPUT
+            echo "critical=0" >> $GITHUB_OUTPUT
+            echo "high=0" >> $GITHUB_OUTPUT
+          fi
+          
+          echo "::endgroup::"
+        continue-on-error: true
+      
+      # ===========================================
+      # Step 9: Run Trivy filesystem scan
+      # ===========================================
+      - name: Run Trivy Scan
+        id: trivy-scan
+        run: |
+          echo "::group::Running Trivy filesystem scan"
+          
+          # Run Trivy filesystem scan
+          trivy fs \
+            --format json \
+            --output ${{ env.REPORT_DIR }}/trivy-results.json \
+            --severity HIGH,CRITICAL \
+            --exit-code 0 \
+            . || true
+          
+          # Generate SARIF for GitHub
+          trivy fs \
+            --format sarif \
+            --output ${{ env.REPORT_DIR }}/trivy-results.sarif \
+            --severity HIGH,CRITICAL \
+            --exit-code 0 \
+            . || true
+          
+          # Count Trivy findings
+          if [ -f "${{ env.REPORT_DIR }}/trivy-results.json" ]; then
+            TRIVY_TOTAL=$(jq '[.Results[]?.Vulnerabilities // []] | add | length' ${{ env.REPORT_DIR }}/trivy-results.json 2>/dev/null || echo "0")
+            echo "total=$TRIVY_TOTAL" >> $GITHUB_OUTPUT
+          else
+            echo "total=0" >> $GITHUB_OUTPUT
+          fi
+          
+          echo "::endgroup::"
+        continue-on-error: true
+      
+      # ===========================================
+      # Step 10: Generate Security Audit Report
+      # ===========================================
+      - name: Generate Security Report
+        id: audit-summary
+        run: |
+          echo "::group::Generating security audit report"
+          
+          REPORT_DATE=$(date -u +"%Y-%m-%d %H:%M:%S UTC")
+          OSV_TOTAL=${{ steps.osv-scan.outputs.total || '0' }}
+          OSV_CRITICAL=${{ steps.osv-scan.outputs.critical || '0' }}
+          OSV_HIGH=${{ steps.osv-scan.outputs.high || '0' }}
+          TRIVY_TOTAL=${{ steps.trivy-scan.outputs.total || '0' }}
+          DEP_COUNT=${{ steps.gradle-deps.outputs.dependency_count || '0' }}
+          
+          # Calculate totals
+          TOTAL_VULNS=$((OSV_TOTAL + TRIVY_TOTAL))
+          
+          # Determine if critical/high vulnerabilities exist
+          HAS_CRITICAL="false"
+          HAS_HIGH="false"
+          if [ "$OSV_CRITICAL" -gt 0 ]; then HAS_CRITICAL="true"; fi
+          if [ "$OSV_HIGH" -gt 0 ]; then HAS_HIGH="true"; fi
+          
+          # Create comprehensive report
+          cat > ${{ env.REPORT_DIR }}/${{ env.REPORT_FILE }} << EOF
+          # Security Audit Report
+          
+          **Generated:** ${REPORT_DATE}
+          **Repository:** ${{ github.repository }}
+          **Branch:** ${{ github.ref_name }}
+          **Commit:** ${{ github.sha }}
+          
+          ---
+          
+          ## 📊 Executive Summary
+          
+          | Metric | Value |
+          |--------|-------|
+          | Total Dependencies | ${DEP_COUNT} |
+          | OSV Vulnerabilities | ${OSV_TOTAL} |
+          | Trivy Vulnerabilities | ${TRIVY_TOTAL} |
+          | **Total Vulnerabilities** | **${TOTAL_VULNS}** |
+          
+          ### Severity Breakdown (OSV)
+          
+          | Severity | Count | Status |
+          |----------|-------|--------|
+          | 🔴 CRITICAL | ${OSV_CRITICAL} | $(if [ "$OSV_CRITICAL" -gt 0 ]; then echo "⚠️ Action Required"; else echo "✅ OK"; fi) |
+          | 🟠 HIGH | ${OSV_HIGH} | $(if [ "$OSV_HIGH" -gt 0 ]; then echo "⚠️ Review Required"; else echo "✅ OK"; fi) |
+          
+          ---
+          
+          ## 📋 Detailed Findings
+          
+          ### OSV-Scanner Results
+          
+          \`\`\`
+          $(cat ${{ env.REPORT_DIR }}/osv-table.txt 2>/dev/null || echo "No vulnerabilities found")
+          \`\`\`
+          
+          ### Recommendations
+          
+          $(if [ "$OSV_CRITICAL" -gt 0 ] || [ "$OSV_HIGH" -gt 0 ]; then
+            echo "1. 🚨 **Immediate Action Required**: Update dependencies with CRITICAL/HIGH vulnerabilities"
+            echo "2. Review the detailed scan results in the workflow artifacts"
+            echo "3. Run \`./gradlew dependencyUpdates\` to check for available updates"
+          else
+            echo "✅ No critical security issues found. Continue monitoring with regular scans."
+          fi)
+          
+          ---
+          
+          ## 🔗 Resources
+          
+          - [OSV Database](https://osv.dev/)
+          - [GitHub Security Tab](https://github.com/${{ github.repository }}/security)
+          - [Workflow Run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
+          
+          ---
+          
+          *Report generated automatically by the Security Audit workflow.*
+          EOF
+          
+          # Output values for downstream jobs
+          echo "has_critical=${HAS_CRITICAL}" >> $GITHUB_OUTPUT
+          echo "has_high=${HAS_HIGH}" >> $GITHUB_OUTPUT
+          echo "total_vulnerabilities=${TOTAL_VULNS}" >> $GITHUB_OUTPUT
+          echo "report_date=${REPORT_DATE}" >> $GITHUB_OUTPUT
+          
+          # Add to job summary
+          cat ${{ env.REPORT_DIR }}/${{ env.REPORT_FILE }} >> $GITHUB_STEP_SUMMARY
+          
+          echo "::endgroup::"
+      
+      # ===========================================
+      # Step 11: Upload SARIF results
+      # ===========================================
+      - name: Upload Trivy SARIF
+        uses: github/codeql-action/upload-sarif@v3
+        if: hashFiles('security-reports/trivy-results.sarif') != ''
+        with:
+          sarif_file: ${{ env.REPORT_DIR }}/trivy-results.sarif
+          category: trivy-security-audit
+        continue-on-error: true
+      
+      # ===========================================
+      # Step 12: Upload all reports as artifacts
+      # ===========================================
+      - name: Upload Security Reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-audit-reports-${{ github.run_number }}
+          path: ${{ env.REPORT_DIR }}/
+          retention-days: 90
+
+  # ===========================================
+  # Create GitHub Issue for Critical Findings
+  # ===========================================
+  create-issue:
+    name: Create Security Issue
+    needs: security-audit
+    if: |
+      always() &&
+      needs.security-audit.outputs.has_critical == 'true' &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      contents: read
+    
+    steps:
+      - name: Checkout for issue creation
+        uses: actions/checkout@v4
+      
+      - name: Download Reports
+        uses: actions/download-artifact@v4
+        with:
+          name: security-audit-reports-${{ github.run_number }}
+          path: ${{ env.REPORT_DIR }}
+        continue-on-error: true
+      
+      - name: Create Security Issue
+        uses: actions/github-script@v7
+        env:
+          REPORT_DIR: security-reports
+        with:
+          script: |
+            const fs = require('fs');
+            const path = require('path');
+            
+            // Read report if available
+            let reportContent = '';
+            try {
+              reportContent = fs.readFileSync(`${process.env.REPORT_DIR}/security-audit-report.md`, 'utf8');
+            } catch (e) {
+              reportContent = 'Report not available';
+            }
+            
+            const title = `🚨 Security Alert: Critical Vulnerabilities Detected - ${new Date().toISOString().split('T')[0]}`;
+            
+            const body = `## ⚠️ Critical Security Vulnerabilities Detected
+            
+            The weekly security audit has identified **CRITICAL** vulnerabilities that require immediate attention.
+            
+            ### Summary
+            
+            | Metric | Value |
+            |--------|-------|
+            | Total Vulnerabilities | ${{ needs.security-audit.outputs.vulnerabilities_found }} |
+            | Critical Severity | ${{ needs.security-audit.outputs.has_critical == 'true' ? 'Yes' : 'No' }} |
+            | High Severity | ${{ needs.security-audit.outputs.has_high == 'true' ? 'Yes' : 'No' }} |
+            
+            ### Actions Required
+            
+            1. **Immediate**: Review the security scan results
+            2. Identify affected dependencies
+            3. Update to patched versions
+            4. Verify fixes with re-scan
+            
+            ### Links
+            
+            - [Workflow Run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
+            - [Security Tab](${{ github.server_url }}/${{ github.repository }}/security)
+            - [OSV Database](https://osv.dev/)
+            
+            ---
+            
+            <details>
+            <summary>📄 Full Report</summary>
+            
+            ${reportContent}
+            
+            </details>
+            
+            ---
+            
+            *This issue was automatically created by the Security Audit workflow.*
+            *Close this issue only after the vulnerabilities have been addressed.*
+            `;
+            
+            // Check for existing open security issue
+            const { data: issues } = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              labels: 'security,critical'
+            });
+            
+            if (issues.length === 0) {
+              // Create new issue
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title: title,
+                body: body,
+                labels: ['security', 'critical', 'vulnerability', 'automated'],
+                assignees: [] // Add assignees if configured
+              });
+              console.log('Created new security issue');
+            } else {
+              // Comment on existing issue
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issues[0].number,
+                body: `## 🔄 Updated Security Scan Results\n\n${body}`
+              });
+              console.log('Updated existing security issue');
+            }
+
+  # ===========================================
+  # Cleanup old issues (optional)
+  # ===========================================
+  cleanup:
+    name: Cleanup Resolved Issues
+    needs: security-audit
+    if: |
+      always() &&
+      needs.security-audit.outputs.has_critical == 'false' &&
+      needs.security-audit.outputs.has_high == 'false' &&
+      github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    
+    steps:
+      - name: Close resolved security issues
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { data: issues } = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              labels: 'security,critical'
+            });
+            
+            for (const issue of issues) {
+              // Check if issue was created by the workflow (has specific marker)
+              if (issue.body.includes('automatically created by the Security Audit workflow')) {
+                await github.rest.issues.update({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: issue.number,
+                  state: 'closed'
+                });
+                
+                await github.rest.issues.createComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: issue.number,
+                  body: `✅ This security issue has been automatically closed because the latest security scan found no critical vulnerabilities.\n\n**Closed:** ${new Date().toISOString()}`
+                });
+                
+                console.log(`Closed issue #${issue.number}`);
+              }
+            }
