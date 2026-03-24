@@ -4,16 +4,32 @@ plugins {
 }
 
 dependencies {
+    // Jakarta EE
     implementation(platform("jakarta.platform:jakarta.jakartaee-api:${property("jakartaEeVersion")}"))
     implementation("jakarta.enterprise:jakarta.enterprise.cdi-api:${property("cdiVersion")}")
-    implementation("jakarta.json.bind:jakarta.json.bind-api:3.0.1")
+    implementation("jakarta.inject:jakarta.inject-api:2.0.1")
+    implementation("jakarta.annotation:jakarta.annotation-api:2.1.1")
     
-    implementation("org.mongodb:mongodb-driver-sync:${property("mongoDriverVersion")}")
+    // AWS SDK
     implementation(platform("software.amazon.awssdk:bom:${property("awsSdkVersion")}"))
     implementation("software.amazon.awssdk:sqs")
     
+    // CSV Parsing
     implementation("com.opencsv:opencsv:5.9")
     
+    // JSON Processing (Jackson)
+    implementation("com.fasterxml.jackson.core:jackson-databind:2.17.0")
+    implementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.17.0")
+    
+    // Weld CDI Implementation (for standalone CDI)
+    implementation("org.jboss.weld.se:weld-se-core:5.1.2.Final")
+    implementation("org.jboss.weld:weld-core-impl:5.1.2.Final")
+    
+    // Logging
+    implementation("org.slf4j:slf4j-api:2.0.12")
+    runtimeOnly("org.slf4j:slf4j-simple:2.0.12")
+    
+    // Testing
     testImplementation("org.junit.jupiter:junit-jupiter:${property("junitVersion")}")
 }
 
@@ -32,4 +48,14 @@ tasks.withType<JavaCompile> {
 tasks.withType<Test> {
     useJUnitPlatform()
     jvmArgs("--enable-preview")
+}
+
+tasks.withType<JavaExec> {
+    jvmArgs("--enable-preview")
+    
+    // Default configuration for LocalStack
+    environment("LOCALSTACK_ENABLED", "true")
+    environment("LOCALSTACK_ENDPOINT", "http://localhost:4566")
+    environment("AWS_REGION", "us-east-1")
+    environment("SQS_QUEUE_URL", "http://localhost:4566/000000000000/employee-events")
 }

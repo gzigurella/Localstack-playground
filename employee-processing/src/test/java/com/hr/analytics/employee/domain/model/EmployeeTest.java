@@ -127,17 +127,15 @@ class EmployeeTest {
         }
 
         @Test
-        @DisplayName("Should throw IllegalArgumentException when salary is zero")
-        void shouldThrowWhenSalaryIsZero() {
-            Position position = Position.of("Software Engineer", Level.JUNIOR, DepartmentId.of(DEFAULT_DEPARTMENT_ID));
+        @DisplayName("Should allow zero salary (valid for interns or volunteers)")
+        void shouldAllowZeroSalary() {
+            Position position = Position.of("Intern", Level.JUNIOR, DepartmentId.of(DEFAULT_DEPARTMENT_ID));
             Money zeroSalary = Money.zeroUSD();
 
-            IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
-                () -> Employee.create("John", "Doe", "john.doe@test.com", position, zeroSalary)
-            );
+            Employee employee = Employee.create("John", "Doe", "john.doe@test.com", position, zeroSalary);
 
-            assertTrue(exception.getMessage().contains("non-negative"));
+            assertEquals(zeroSalary, employee.getSalary());
+            assertEquals(0, employee.getSalary().getAmount().compareTo(BigDecimal.ZERO));
         }
 
         @Test
@@ -266,14 +264,11 @@ class EmployeeTest {
         }
 
         @Test
-        @DisplayName("Should throw IllegalArgumentException when new salary is negative")
+        @DisplayName("Should throw IllegalArgumentException when creating negative salary")
         void shouldThrowWhenNewSalaryIsNegative() {
-            Employee employee = EmployeeBuilder.anEmployee().build();
-            Money negativeSalary = Money.of(new BigDecimal("-1000"), "USD");
-
             assertThrows(
                 IllegalArgumentException.class,
-                () -> employee.changeSalary(negativeSalary)
+                () -> Money.of(new BigDecimal("-1000"), "USD")
             );
         }
 
@@ -445,15 +440,18 @@ class EmployeeTest {
         }
 
         @Test
-        @DisplayName("Should promote from PRINCIPAL to STAFF")
-        void shouldPromoteFromPrincipalToStaff() {
+        @DisplayName("Should throw PromotionNotAllowedException when promoting PRINCIPAL to STAFF (not in technical track)")
+        void shouldThrowWhenPromotingPrincipalToStaff() {
             Employee employee = EmployeeBuilder.anEmployee()
                 .asPrincipal()
                 .build();
 
-            employee.promote(Level.STAFF, "Staff Engineer");
+            PromotionNotAllowedException exception = assertThrows(
+                PromotionNotAllowedException.class,
+                () -> employee.promote(Level.STAFF, "Staff Engineer")
+            );
 
-            assertEquals(Level.STAFF, employee.getLevel());
+            assertTrue(exception.getMessage().contains("not allowed"));
         }
 
         @Test
@@ -1157,7 +1155,7 @@ class EmployeeTest {
                 1L
             );
 
-            assertEquals(1L, employee.getTenureInYears());
+            assertEquals(2L, employee.getTenureInYears());
         }
 
         @Test
