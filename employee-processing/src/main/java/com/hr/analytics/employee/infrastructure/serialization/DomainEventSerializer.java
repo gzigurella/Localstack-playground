@@ -24,7 +24,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Produces;
+import jakarta.enterprise.inject.Produces;
 
 @ApplicationScoped
 public class DomainEventSerializer {
