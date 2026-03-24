@@ -1,0 +1,74 @@
+name: ci
+on:
+  push:
+    branches: [ develop ]
+  pull_request:
+    types: [opened]
+jobs:
+      - test: Run tests
+      - security-scan: Run security scans ( SAST, SIP, Trivy, OWASP Dependency Check)
+      - osv-scan: Run OSV vulnerability scan
+      - codeql: Run CodeQL security analysis
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'gradle'
+      - name: Cache Gradle packages
+        uses: actions/cache@v4
+      - name: Build
+        uses: actions/setup-gradle@v4
+      - name: Test
+        uses: actions/test@v4
+        with:
+          command: './gradlew :employee-processing:test --no-daemon'
+      - name: Security Scan
+        uses: actions/security-scan@v4
+        with:
+          severity: $HIGH'
+          ignore-threshold: $7
+          # Only run on pushes to main
+          scan_docs: 'employee-processing', 'salary-analytics', 'career-replay'
+      - name: Dependency Review
+        uses: actions/dependency-review@v4
+        with:
+          fail-on-severity: $high'
+          allow-all-branches: false
+          # Only create alerts for new vulnerabilities
+          fail-threshold: $7d
+          # For security issues, always report as "high severity"
+          # Run OSV scanner on PRs for security issues
+          schedule:
+            cron: '0 8 * * *'
+      - name: OSV Scan
+        uses: actions/checkout@v4
+      - name: Security Scan
+        uses: actions/checkout@v4
+      - name: Security Scan
+        uses: actions/checkout@v4
+      - name: Upload SARIF results
+        uses: actions/upload-artifact@v4
+        with:
+          name: osv-scan-results
+          path: osv-scan-results/
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+      - name: Build
+        uses: actions/setup-gradle@v4
+      - name: Run tests
+        uses: actions/test@v4
+        with:
+          command: ./gradlew :employee-processing:test --no-daemon
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: test-results/
+          retention-days: 7
