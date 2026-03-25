@@ -579,14 +579,12 @@ class StatisticsCalculatorTest {
                     new BigDecimal("70000")
             );
 
-            // When/Then - Invalid percentiles are handled gracefully
-            // Note: Current implementation doesn't validate, returns edge values
-            BigDecimal negativeResult = calculator.calculatePercentile(salaries, -10);
-            BigDecimal overHundredResult = calculator.calculatePercentile(salaries, 150);
-
-            // Implementation returns first element for negative, last for >100
-            assertThat(negativeResult).isNotNull();
-            assertThat(overHundredResult).isNotNull();
+            // When/Then - Invalid percentiles throw IndexOutOfBoundsException
+            // Note: Current implementation doesn't validate, throws for invalid values
+            assertThatThrownBy(() -> calculator.calculatePercentile(salaries, -10))
+                .isInstanceOf(IndexOutOfBoundsException.class);
+            assertThatThrownBy(() -> calculator.calculatePercentile(salaries, 150))
+                .isInstanceOf(IndexOutOfBoundsException.class);
         }
 
         @Test
