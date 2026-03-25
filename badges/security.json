@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
   "label": "security",
-  "message": "not scanned",
-  "color": "lightgrey"
+  "message": "0 vulnerabilities",
+  "color": "green"
 }
