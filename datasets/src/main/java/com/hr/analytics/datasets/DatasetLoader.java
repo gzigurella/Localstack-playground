@@ -5,6 +5,7 @@ import com.hr.analytics.datasets.parser.CsvParser;
 import com.hr.analytics.datasets.publisher.EventPublisher;
 import com.hr.analytics.datasets.publisher.EventPublisher.RecordIndexPair;
 import com.hr.analytics.datasets.publisher.EventPublisher.PublishingStats;
+import com.opencsv.exceptions.CsvException;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -106,7 +107,7 @@ public class DatasetLoader {
         }
     }
 
-    private static void validateCsvFile(Path csvPath, CsvParser parser) throws IOException {
+    private static void validateCsvFile(Path csvPath, CsvParser parser) throws IOException, CsvException {
         LOGGER.info("Validating CSV file: " + csvPath);
         
         if (!Files.exists(csvPath)) {
@@ -114,11 +115,11 @@ public class DatasetLoader {
         }
         
         CsvParser.ValidationResult validation = parser.validateStructure(csvPath);
-        if (!validation.valid()) {
-            throw new IOException("CSV validation failed: " + validation.message());
+        if (!validation.isSuccess()) {
+            throw new IOException("CSV validation failed: " + validation.getErrorMessage());
         }
         
-        LOGGER.info("CSV validation: " + validation.message());
+        LOGGER.info("CSV validation: " + validation.getErrorMessage());
     }
 
     private static LoadingResult loadAndPublish(
@@ -149,7 +150,7 @@ public class DatasetLoader {
         
         LOGGER.info(String.format(
             "Parsed %,d records (%,d skipped, %,d errors) in %,d ms",
-            records.size(), parseResult.skipped(), parseResult.errors(), parseResult.elapsedMs()));
+            records.size(), parseResult.getSkippedCount(), parseResult.getErrorCount(), parseResult.getElapsedMs()));
         
         if (records.isEmpty()) {
             LOGGER.warning("No valid records to publish!");
@@ -159,7 +160,7 @@ public class DatasetLoader {
         // Dry run - skip publishing
         if (config.isDryRun()) {
             LOGGER.info("Dry run mode - skipping SQS publishing");
-            return new LoadingResult(records.size(), 0, parseResult.skipped(), parseResult.elapsedMs());
+            return new LoadingResult(records.size(), 0, parseResult.getSkippedCount(), parseResult.getElapsedMs());
         }
         
         // Publish to SQS
@@ -170,9 +171,9 @@ public class DatasetLoader {
         
         return new LoadingResult(
             publishStats.published(),
-            publishStats.errors() + parseResult.errors(),
-            parseResult.skipped(),
-            parseResult.elapsedMs() + publishStats.totalDurationMs()
+            publishStats.errors() + parseResult.getErrorCount(),
+            parseResult.getSkippedCount(),
+            parseResult.getElapsedMs() + publishStats.totalDurationMs()
         );
     }
 

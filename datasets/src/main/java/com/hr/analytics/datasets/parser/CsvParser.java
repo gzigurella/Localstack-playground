@@ -7,8 +7,7 @@ import com.hr.analytics.datasets.publisher.EventPublisher;
 import com.hr.analytics.datasets.publisher.EventPublisher.PublishingStats;
 import com.hr.analytics.datasets.publisher.EventPublisher.RecordIndexPair;
 import com.hr.analytics.datasets.config.LoaderConfig.LoadingMode;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import com.opencsv.exceptions.CsvException;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -18,6 +17,7 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.function.BiConsumer;
+import java.util.logging.Logger;
 import java.util.stream.Stream;
 
 public class CsvParser {
@@ -27,7 +27,7 @@ public class CsvParser {
     public CsvParser() {
     }
     
-    public ValidationResult validateStructure(Path csvPath) throws IOException {
+    public ValidationResult validateStructure(Path csvPath) throws IOException, CsvException {
         try (Reader reader = Files.newBufferedReader(csvPath)) {
             com.opencsv.CSVReader csvReader = new com.opencsv.CSVReaderBuilder(reader)
                 .withSkipLines(1)
