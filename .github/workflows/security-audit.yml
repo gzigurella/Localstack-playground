@@ -388,8 +388,8 @@ jobs:
             | Metric | Value |
             |--------|-------|
             | Total Vulnerabilities | ${{ needs.security-audit.outputs.vulnerabilities_found }} |
-            | Critical Severity | ${{ needs.security-audit.outputs.has_critical == 'true' ? 'Yes' : 'No' }} |
-            | High Severity | ${{ needs.security-audit.outputs.has_high == 'true' ? 'Yes' : 'No' }} |
+            | Critical Severity | ${{ needs.security-audit.outputs.has_critical == 'true' && 'Yes' || 'No' }} |
+            | High Severity | ${{ needs.security-audit.outputs.has_high == 'true' && 'Yes' || 'No' }} |
             
             ### Actions Required
             
