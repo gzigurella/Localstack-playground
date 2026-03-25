@@ -568,7 +568,7 @@ This is a learning project! Contributions are welcome:
 
 ## 📝 License
 
-This project is licensed under the Unlicense - see the [LICENSE](LICENSE) file for details.
+This project is released into the public domain under the Unlicense - see the [LICENSE](LICENSE) file for details.
 
 ---
 

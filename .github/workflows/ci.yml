@@ -9,6 +9,9 @@ on:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -39,11 +42,13 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-  osv-scan:
+  security-scan:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref }}
 
       - name: Setup Go
         uses: actions/setup-go@v5
@@ -54,14 +59,80 @@ jobs:
         run: go install github.com/google/osv-scanner/cmd/osv-scanner@v1
 
       - name: Run OSV Scanner
-        run: osv-scanner scan --format=sarif --output=results.sarif ./
+        id: scan
+        run: |
+          osv-scanner scan --format=json --output=osv-results.json ./ 2>/dev/null || true
+          
+          if [ -f osv-results.json ]; then
+            VULNS=$(cat osv-results.json | jq '.results | length' 2>/dev/null || echo "0")
+            echo "vulnerabilities=$VULNS" >> $GITHUB_OUTPUT
+            
+            if [ "$VULNS" -gt 0 ]; then
+              echo "status=failing" >> $GITHUB_OUTPUT
+              echo "color=red" >> $GITHUB_OUTPUT
+            else
+              echo "status=passing" >> $GITHUB_OUTPUT
+              echo "color=green" >> $GITHUB_OUTPUT
+            fi
+          else
+            echo "vulnerabilities=0" >> $GITHUB_OUTPUT
+            echo "status=passing" >> $GITHUB_OUTPUT
+            echo "color=green" >> $GITHUB_OUTPUT
+          fi
         continue-on-error: true
+
+      - name: Generate Security Badge
+        run: |
+          STATUS="${{ steps.scan.outputs.status }}"
+          COLOR="${{ steps.scan.outputs.color }}"
+          VULNS="${{ steps.scan.outputs.vulnerabilities }}"
+          
+          mkdir -p badges
+          
+          cat > badges/security.json << EOF
+          {
+            "schemaVersion": 1,
+            "label": "security",
+            "message": "$VULNS vulnerabilities",
+            "color": "$COLOR"
+          }
+          EOF
+          
+          echo "Security status: $STATUS"
+          echo "Vulnerabilities found: $VULNS"
+
+      - name: Commit Security Results
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          
+          if [ -f osv-results.json ]; then
+            mkdir -p security-reports
+            cp osv-results.json security-reports/
+          fi
+          
+          git add badges/security.json security-reports/osv-results.json 2>/dev/null || true
+          
+          if git diff --staged --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "chore: update security scan results [skip ci]"
+            git push
+          fi
 
       - name: Upload SARIF report
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: osv-sarif
-          path: results.sarif
-          retention-days: 7
+          name: security-reports
+          path: |
+            osv-results.json
+            security-reports/
+          retention-days: 30
           if-no-files-found: ignore
+
+      - name: Fail if vulnerabilities found
+        if: steps.scan.outputs.status == 'failing'
+        run: |
+          echo "::error::Security vulnerabilities detected! Check the scan results."
+          exit 1
