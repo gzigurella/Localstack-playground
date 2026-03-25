@@ -1,7 +1,6 @@
 # Gradle
 .gradle/
 build/
-!gradle-wrapper.jar
 gradle-app.setting
 out/
 
@@ -40,6 +39,7 @@ infrastructure/terraform/override.tf
 # Generated files
 *.class
 *.jar
+!gradle/wrapper/gradle-wrapper.jar
 *.war
 *.ear
 *.nar
